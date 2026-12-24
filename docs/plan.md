@@ -47,7 +47,8 @@ The demo runs the same Python app three times (with a Python, a Java and a Rust 
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│ KEEP PYTHON. ADD RUST WHERE IT COUNTS.                               │
+│ SMALL RUST, BIG IMPACT                                               │
+│ Keeps going. Runs fast. Stays light.                                 │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Python gets stuck. Who keeps the worker?             (goals 1 and 2) │
 │    Python heartbeat        │                      ✗ Worker deleted   │
@@ -2207,7 +2208,7 @@ export default defineConfig({ plugins: [react()] });
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Keep Python. Add Rust.</title>
+    <title>Small Rust, Big Impact</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -2249,8 +2250,8 @@ function App() {
   return (
     <main>
       <header>
-        <h1>Keep Python. Add Rust where it counts.</h1>
-        <p>One Python app, measured live with Python, Java and Rust helpers.</p>
+        <h1>Small Rust, Big Impact</h1>
+        <p>Keeps going. Runs fast. Stays light.</p>
       </header>
       {state.error && <p className="error">Something went wrong: {state.error}</p>}
 
@@ -2368,7 +2369,7 @@ header, .wide, .error { grid-column: 1 / -1; }
 h1 { font-size: 40px; letter-spacing: -0.02em; margin: 0; }
 h2 { font-size: 26px; margin: 0; }
 p { margin: 4px 0 14px; color: #595959; }
-header p { margin-bottom: 0; }
+header p { margin-bottom: 0; font-size: 24px; }
 section { display: flex; flex-direction: column; background: #fff; border: 1px solid #e4e4e0; border-radius: 14px; padding: 22px 26px; }
 .row { display: grid; grid-template-columns: 240px 1fr 110px; gap: 16px; align-items: center; height: 38px; }
 .wide .row { grid-template-columns: 200px 1fr 200px; height: 46px; }
@@ -2793,6 +2794,8 @@ Presenting it? `DEMO.md` has a script to follow.
 ````markdown
 # Presenter script
 
+Title: **Small Rust, Big Impact: Keeps going. Runs fast. Stays light.**
+
 About 10 minutes, plus questions: first the Rust project (4 minutes), then the live demo (6 minutes).
 **Show** is what to have on screen, **Do** is what you press or run, and **Say** is what you can tell
 the audience.
@@ -2820,6 +2823,11 @@ Do this at home, because the first build downloads a lot. The demo itself needs 
    large text. Open a second terminal in the project folder.
 
 ## 1. The Rust project (1 minute)
+
+**Show:** the web page.
+
+**Say:** "Small Rust, big impact. It keeps going, it runs fast, and it stays light. You'll see all three
+live, but first, let's look at the Rust."
 
 **Show:** the section "The Rust code" in `README.md`, starting with the folders.
 
@@ -2879,7 +2887,14 @@ Python, Java or Rust. Python is now stuck in all three. Watch the top bar."
 **Say:** "That worker was healthy. We lost it because the heartbeat was stuck behind the same lock as
 the job. The Java one survives as a separate program. The Rust one survives *inside* the Python app."
 
-## 5. Speed (1 minute)
+## 5. Optional: stuck for too long (1 minute)
+
+**Do:** press **Freeze Python for too long**. It takes about 45 seconds.
+
+**Say:** "Should Rust protect a frozen app forever? No. It checks whether Python still responds. After
+30 seconds it stops asking, and the worker is freed."
+
+## 6. Speed (1 minute)
 
 **Do:** press **Run the calculation**. It takes about 10 to 20 seconds.
 
@@ -2890,7 +2905,7 @@ checks, with the same steps and the same answer in each language."
 100 times more orders. Rust wins this one, but that depends on the calculation. In another one we
 tried, they were about equal."
 
-## 6. Memory (1 to 2 minutes)
+## 7. Memory (1 to 2 minutes)
 
 **Do:** press **Measure 50 apps**. It takes about a minute, so keep talking.
 
@@ -2900,17 +2915,13 @@ three keep working, so compare those."
 
 **Say, at the end:** "Rust needs a small fraction of the others, because it adds no second program."
 
-## 7. Optional: stuck for too long (1 minute)
-
-**Do:** press **Freeze Python for too long**. It takes about 45 seconds.
-
-**Say:** "Should Rust protect a frozen app forever? No. It checks whether Python still responds. After
-30 seconds it stops asking, and the worker is freed."
-
 ## 8. Close (30 seconds)
 
-**Say:** "You don't have to rewrite your Python app. Keep it, and use Rust for the small parts that must
-never stop, must be fast, or run in many copies."
+**Do:** press **Make Python busy** once more, and talk while it runs. The page then ends with Rust
+keeping its worker.
+
+**Say:** "That was small Rust, big impact. It kept going, it ran fast, and it stayed light. You don't have
+to rewrite your app. Keep Python, and add Rust where it counts."
 
 ## Questions you may get
 
