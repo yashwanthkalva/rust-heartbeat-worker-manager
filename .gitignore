@@ -1,0 +1,7 @@
+/target
+/.venv
+/build
+__pycache__/
+*.so
+node_modules/
+/ui/dist

@@ -1058,13 +1058,22 @@ async fn delete_expired_workers(manager: Arc<Manager>) {
         let expired = manager.leases.lock().unwrap().take_expired();
         for worker in expired {
             println!("lease expired, deleting {worker}");
-            if let Some(pods) = &manager.pods
-                && let Err(error) = pods.delete(&worker, &DeleteParams::default()).await
-            {
-                println!("could not delete {worker}: {error}");
+            if let Some(pods) = manager.pods.clone() {
+                tokio::spawn(delete_worker(pods, worker));
             }
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// Keep trying until the pod is gone, so that a failed request can't leave a worker behind.
+async fn delete_worker(pods: Api<Pod>, worker: String) {
+    while let Err(error) = pods.delete(&worker, &DeleteParams::default()).await {
+        if matches!(&error, kube::Error::Api(status) if status.code == 404) {
+            return; // already gone
+        }
+        println!("could not delete {worker}, trying again: {error}");
+        tokio::time::sleep(Duration::from_secs(1)).await;
     }
 }
 ````
@@ -2326,7 +2335,7 @@ function speedResult({ speed, speed_more }) {
   if (speed_more.length < 2) return "";
   const python = Math.round(find(speed, "Python") / find(speed, "Rust"));
   const java = (find(speed_more, "Java") / find(speed_more, "Rust")).toFixed(1);
-  return `Rust: ${python}× faster than Python, ${java}× faster than Java in this test`;
+  return `Rust: ${python}× faster than plain Python, ${java}× faster than Java in this test`;
 }
 
 function memoryResult({ memory }) {
@@ -2516,7 +2525,7 @@ rust-heartbeat-worker-manager/
 
 ## The Rust code
 
-There are two Rust projects in one workspace, under 500 lines in total, including the tests:
+There are two Rust projects in one workspace, about 500 lines in total, including the tests:
 
 ```text
 rust-heartbeat-worker-manager/
@@ -2839,7 +2848,7 @@ live, but first, let's look at the Rust."
 
 **Show:** the section "The Rust code" in `README.md`, starting with the folders.
 
-**Say:** "This is a Python app with two small pieces of Rust, under 500 lines including the tests. The
+**Say:** "This is a Python app with two small pieces of Rust, about 500 lines including the tests. The
 first is a module that runs *inside* Python. It sends a heartbeat and does one heavy calculation. The
 second is a normal server, which starts and deletes pods."
 
