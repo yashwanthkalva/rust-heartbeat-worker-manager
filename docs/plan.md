@@ -57,12 +57,12 @@ The demo runs the same Python app three times (with a Python, a Java and a Rust 
 │ [ Make Python busy ]  [ Freeze Python for too long ]                 │
 ├───────────────────────────────────┬──────────────────────────────────┤
 │ Speed                    (goal 4) │ Memory: 50 apps         (goal 5) │
-│ Python │██████████████  0.388 s   │ Python thread   │▌        81 MB  │
-│ Java   │▍               0.009 s   │ Separate Python │██▌     510 MB  │
+│ Python │██████████████  0.365 s   │ Python thread   │▌        81 MB  │
+│ Java   │▍               0.008 s   │ Separate Python │██▌     510 MB  │
 │ Rust   │▏               0.003 s   │ Java program    │█████ 1,874 MB  │
 │ 100 times more orders:            │ Rust module     │▏        23 MB  │
-│ Java   │██████████████  0.63 s    │                                  │
-│ Rust   │█████▉          0.27 s    │                                  │
+│ Java   │██████████████  0.37 s    │                                  │
+│ Rust   │█████████▋      0.26 s    │                                  │
 │ [ Run the calculation ]           │ [ Measure 50 apps ]              │
 └───────────────────────────────────┴──────────────────────────────────┘
 
@@ -94,7 +94,7 @@ about building the module, and `example.py` shows it.
 | Runs without Python's lock | Heartbeat keeps going while Python is stuck | **Yes** | Tie: Java keeps going too |
 | Plugs into Python | `import rust_heartbeat` | Not applicable | **Yes:** no second program or JVM |
 | Low memory | Heartbeats for 50 apps: 24 MB | **Yes:** 82 MB, or 511 MB as separate programs | **Yes:** 1,894 MB |
-| Speed | Nearest driver: 0.003 s | **Yes:** about 140 times | **Here, yes:** about 2.4 times in a longer run, but it varies |
+| Speed | Nearest driver: 0.003 s | **Yes:** about 140 times | **Here, yes:** about 1.4 times in a longer run, but it varies |
 | Ships as one small program | Worker Manager, about 15 MB | **Yes:** no Python to install | **Usually:** Java normally needs a JVM |
 | Handles many things at once | The manager serves requests while running the timers | Yes, but not measured | Tie: Java does this well |
 | Catches mistakes early | The compiler checks for missed errors and unsafe sharing between threads | **Yes** | Partly: Java checks a lot, but not unsafe sharing |
@@ -122,7 +122,6 @@ behind. These messages are the **heartbeat**, and the time limit is called a **l
 But what if the app is alive and just busy? If one long call blocks Python, a heartbeat written in
 Python goes silent, and a healthy worker is deleted. A heartbeat written in Rust keeps going.
 
-The pattern comes from a real system, in which jobs could run for hours.
 New to leases? Run `renewal.py` first. It shows a lease being renewed, then running out.
 
 ### Architecture in detail
@@ -230,9 +229,9 @@ Each app finds the nearest driver for 2,000 orders in its own language:
 
 ```text
                   ┌──────────────────────────┐
-              ┌─► │ FastAPI ──► Python       │  0.378 s
+              ┌─► │ FastAPI ──► Python       │  0.365 s
               │   ├──────────────────────────┤
-Web page  ────┼─► │ FastAPI ──► Java         │  0.009 s
+Web page  ────┼─► │ FastAPI ──► Java         │  0.008 s
 or demo.py    │   ├──────────────────────────┤
               └─► │ FastAPI ──► Rust         │  0.003 s
                   └──────────────────────────┘
@@ -241,8 +240,8 @@ or demo.py    │   ├───────────────────
 Java and Rust are both tiny next to Python, so round 2 gives those two 100 times more orders:
 
 ```text
-Java  │████████████████████  0.63 s
-Rust  │████████▌             0.27 s
+Java  │████████████████████  0.37 s
+Rust  │█████████████▊        0.26 s
 ```
 
 ### Goal 5: when does Rust pay off?
@@ -260,7 +259,7 @@ Survives a busy Python?
 
 ## Global Constraints
 
-- Work in a new folder, `~/Codebase/rust-heartbeat-worker-manager`.
+- Work in the existing folder `~/Codebase/rust-heartbeat-worker-manager`, on its `develop` branch.
 - One repo, one Cargo workspace: the Python module in `src/` and the server in `rust-worker-manager/`.
 - Always use the latest stable Rust and tools: run `rustup update stable` and `cargo update` before building.
 - Keep the web page simple and professional, ready for a meetup: one page, three sections, four buttons, readable on a 1920 x 1080 projector without scrolling. It only accepts connections from this computer, because its buttons control minikube and Docker.
@@ -271,7 +270,7 @@ Survives a busy Python?
 - The nearest-driver calculation uses the same steps and whole numbers in every language, so the answers must match exactly.
 - Don't claim Python can't solve this itself. A free-threaded build or a separate program also works.
 - Don't claim Java can't be used from Python. It can, but it needs a JVM.
-- Don't claim Rust is always faster than Java. It was about 2.4 times faster in this calculation, but about equal in another one we tried.
+- Don't claim Rust is always faster than Java. It was about 1.4 times faster in this calculation, and Java may be just as fast in another one.
 - Don't claim one app needs Rust to save memory. The saving matters when there are many apps, or little memory.
 - Don't claim Rust is more reliable than Java. Both keep the worker; Rust does it with less memory and no second process.
 
@@ -293,11 +292,11 @@ With the Rust heartbeat, the worker is also deleted if Python is stuck for longe
 
 ### Task 1: Create the project
 
-- [ ] **Step 1: Create the folder and start Git**
+- [ ] **Step 1: Open the existing folder.** It's already a Git repo on the `develop` branch.
 
 ```bash
-mkdir ~/Codebase/rust-heartbeat-worker-manager && cd ~/Codebase/rust-heartbeat-worker-manager    # stops if it already exists
-git init -b main
+cd ~/Codebase/rust-heartbeat-worker-manager &&
+git switch develop &&
 mkdir -p src tests heartbeats dispatch rust-worker-manager/src docs
 ```
 
@@ -1371,16 +1370,21 @@ public class JavaDispatch {
         long total = 0;
         for (int i = 0; i < orders; i++) {
             long x = i * 3571L % 10_000, y = i * 9241L % 10_000;
-            long nearest = 20_000;
-            for (int d = 0; d < drivers; d++) {
-                long distance = Math.abs(x - driverX[d]) + Math.abs(y - driverY[d]);
-                if (distance < nearest) {
-                    nearest = distance;
-                }
-            }
-            total += nearest;
+            total += nearest(x, y, driverX, driverY);
         }
         return total;
+    }
+
+    /** The distance to the nearest driver. A separate method, so that the JVM can compile it fully. */
+    static long nearest(long x, long y, long[] driverX, long[] driverY) {
+        long nearest = 20_000;
+        for (int d = 0; d < driverX.length; d++) {
+            long distance = Math.abs(x - driverX[d]) + Math.abs(y - driverY[d]);
+            if (distance < nearest) {
+                nearest = distance;
+            }
+        }
+        return nearest;
     }
 
     public static void main(String[] args) {
@@ -1979,14 +1983,14 @@ Expected: exit 0 and tables like these, measured on minikube while writing the p
 
 | Language | Time | Total distance |
 |---|---|---|
-| python | 0.378 s | 153,624 blocks |
-| java | 0.009 s | 153,624 blocks |
+| python | 0.365 s | 153,624 blocks |
+| java | 0.008 s | 153,624 blocks |
 | rust | 0.003 s | 153,624 blocks |
 
 | Language | Time | Total distance |
 |---|---|---|
-| java | 0.628 s | 15,340,440 blocks |
-| rust | 0.266 s | 15,340,440 blocks |
+| java | 0.373 s | 15,340,440 blocks |
+| rust | 0.258 s | 15,340,440 blocks |
 
 | Heartbeat | Worker | Python was blocked for | Extra memory |
 |---|---|---|---|
@@ -2098,7 +2102,10 @@ def free():
 def speed():
     """Goal 4: find the nearest driver. Round 2 has 100 times more orders, without Python."""
     global fresh
-    pods, before = fresh = fresh or demo.start_fresh()
+    if not fresh:
+        state["step"] = "Restarting the apps..."
+        fresh = demo.start_fresh()
+    pods, _ = fresh
     rounds = [("speed", demo.ORDERS, ["python", "java", "rust"]),
               ("speed_more", demo.MORE_ORDERS, ["java", "rust"])]
     for key, orders, names in rounds:
@@ -2156,8 +2163,10 @@ def run_goal(goal):
 def get_state():
     """Everything the page shows, including the seconds left for each app's newest worker."""
     found = demo.kubectl("get", "--raw", WORKERS)
-    left = json.loads(found.stdout) if found.returncode == 0 else {}
-    newest = {name.split("-")[1]: seconds for name, seconds in sorted(left.items())}
+    newest = None  # the page then says "No connection"
+    if found.returncode == 0:
+        left = sorted(json.loads(found.stdout).items())
+        newest = {name.split("-")[1]: seconds for name, seconds in left}
     stuck = time.time() - state["stuck_since"] if state["stuck_since"] else None
     return {**state, "stuck_seconds": stuck, "seconds_left": newest}
 
@@ -2259,7 +2268,7 @@ function App() {
         <h2>Python gets stuck. Who keeps the worker?</h2>
         <p>Each heartbeat keeps saying "I still need my worker". Silent for {TIMER} s, and it is deleted.</p>
         {Object.entries(APPS).map(([app, name]) => (
-          <Timer key={app} name={name} left={state.seconds_left[app]} />
+          <Timer key={app} name={name} left={state.seconds_left && state.seconds_left[app]} />
         ))}
         <footer>
           {button("keep", "Make Python busy")}
@@ -2327,6 +2336,7 @@ function memoryResult({ memory }) {
 }
 
 function Timer({ name, left }) {
+  if (left === null) return <Row name={`${name} heartbeat`} share={0}><span className="pill">No connection</span></Row>;
   const lost = left === undefined;
   return (
     <Row name={`${name} heartbeat`} share={lost ? 0 : left / TIMER}>
@@ -2449,7 +2459,6 @@ behind. These messages are the **heartbeat**, and the time limit is called a **l
 But what if the app is alive and just busy? If one long call blocks Python, a heartbeat written in
 Python goes silent, and a healthy worker is deleted. A heartbeat written in Rust keeps going.
 
-The pattern comes from a real system, in which jobs could run for hours.
 New to leases? Run `renewal.py` first. It shows a lease being renewed, then running out.
 
 ## Architecture in detail
@@ -2600,9 +2609,9 @@ Each app finds the nearest driver for 2,000 orders in its own language:
 
 ```text
                   ┌──────────────────────────┐
-              ┌─► │ FastAPI ──► Python       │  0.378 s
+              ┌─► │ FastAPI ──► Python       │  0.365 s
               │   ├──────────────────────────┤
-Web page  ────┼─► │ FastAPI ──► Java         │  0.009 s
+Web page  ────┼─► │ FastAPI ──► Java         │  0.008 s
 or demo.py    │   ├──────────────────────────┤
               └─► │ FastAPI ──► Rust         │  0.003 s
                   └──────────────────────────┘
@@ -2611,8 +2620,8 @@ or demo.py    │   ├───────────────────
 Java and Rust are both tiny next to Python, so round 2 gives those two 100 times more orders:
 
 ```text
-Java  │████████████████████  0.63 s
-Rust  │████████▌             0.27 s
+Java  │████████████████████  0.37 s
+Rust  │█████████████▊        0.26 s
 ```
 
 ## Goal 5: when does Rust pay off?
@@ -2658,8 +2667,8 @@ order is checked against every driver, so that is 10 million distance checks.
 
 | Language | Time | Total distance |
 |---|---|---|
-| python | 0.378 s | 153,624 blocks |
-| java | 0.009 s | 153,624 blocks |
+| python | 0.365 s | 153,624 blocks |
+| java | 0.008 s | 153,624 blocks |
 | rust | 0.003 s | 153,624 blocks |
 
 Rust is about 140 times faster than plain Python here. That run is too short to judge Java fairly,
@@ -2667,13 +2676,12 @@ so round 2 has 200,000 orders, without Python:
 
 | Language | Time | Total distance |
 |---|---|---|
-| java | 0.628 s | 15,340,440 blocks |
-| rust | 0.266 s | 15,340,440 blocks |
+| java | 0.373 s | 15,340,440 blocks |
+| rust | 0.258 s | 15,340,440 blocks |
 
-Here Rust is about 2.4 times faster than Java. Java's times leave out starting the JVM.
+Here Rust is about 1.4 times faster than Java. Java's times leave out starting the JVM.
 
-This is one calculation, and results vary: in a loan calculation we also tried, Rust and Java
-were about equal. A compiled Python package such as NumPy could narrow Python's gap. A real
+This is one calculation. In another one, Java may be just as fast. A compiled Python package such as NumPy could narrow Python's gap. A real
 delivery app would also use a smarter search than checking every driver.
 
 ## Result 3: memory with many apps
@@ -2692,20 +2700,15 @@ A Python thread is cheap too, but it is the one that goes silent. Of the three t
 Rust needs far less memory. For a single app, a separate Python program is often good enough:
 **Rust pays off when you run many apps, or when memory is tight.**
 
-This shows less memory per app than Result 1, which counts shared memory in full.
+The numbers per app differ from Result 1. Java and Rust are lower here, because Result 1 counts shared
+memory in full. The Python thread is higher here, because the app in Result 1 had already loaded
+Python's web library to borrow its worker.
 
 ## Result 4: the Worker Manager in Rust
 
 The Worker Manager is a normal web server that starts and deletes pods through the Kubernetes API.
-We first wrote the same server in Python, then in Rust, and measured both:
-
-| Worker Manager | Idle | After 2,000 renewals from 100 clients |
-|---|---|---|
-| Python | 23 MB | 23 MB |
-| Rust | 5 MB | 6 MB |
-
 It would work in Python too. It mostly waits for messages, so this isn't about speed, and there is
-only one manager, so the saving is small. Rust gives a server that ships as one file and needs no
+only one manager, so memory matters little. Rust gives a server that ships as one file and needs no
 Python, at the cost of more code and slower builds. The timer rules are in
 `rust-worker-manager/src/leases.rs`.
 
@@ -2736,12 +2739,12 @@ keeps the GIL until it finishes.
 
 ## Can't Python do this itself?
 
-Yes, in some setups. We tested each of these with a job that blocks Python for longer than the lease:
+Yes, in some setups. This is what happens when a job blocks Python for longer than the lease:
 
 | Heartbeat | Lease kept? | Catch |
 |---|---|---|
-| Python thread, normal Python 3.14 and 3.15 | No | |
-| Python thread, free-threaded Python 3.14 | Yes | Needs that special build, and packages that support it |
+| Python thread, normal Python | No | |
+| Python thread, free-threaded Python | Yes | Needs that special build, and packages that support it |
 | Separate Python program | Yes | One more program to run and more memory, see Result 3 |
 | Rust, inside the app | Yes | Some Rust to build and maintain |
 
@@ -2814,13 +2817,18 @@ Do this at home, because the first build downloads a lot. The demo itself needs 
 2. Run these commands:
 
        minikube start
-       kubectl --context minikube -n heartbeat-demo get pods
+       kubectl --context minikube -n heartbeat-demo rollout restart deployment/python deployment/java deployment/rust
+       kubectl --context minikube -n heartbeat-demo rollout status deployment --timeout=120s
        source .venv/bin/activate && python dashboard.py
 
-3. Open http://127.0.0.1:8080 in full screen. It fits a 1920 x 1080 projector. On a smaller one,
-   zoom out in the browser.
+   The restart gives every app a new worker. Without it, the last practice run can leave Rust's row
+   saying "Worker deleted".
+
+3. Open http://127.0.0.1:8080 in full screen, and check that all three rows are green. The page
+   fits a 1920 x 1080 projector. On a smaller one, zoom out in the browser.
 4. Open `README.md` (as a preview), `src/dispatch.rs`, `src/lib.rs` and `example.py` in your editor, with
-   large text. Open a second terminal in the project folder.
+   large text. Open a second terminal in the project folder and run
+   `source .venv/bin/activate` there too.
 
 ## 1. The Rust project (1 minute)
 
@@ -2902,8 +2910,8 @@ the job. The Java one survives as a separate program. The Rust one survives *ins
 checks, with the same steps and the same answer in each language."
 
 **Say, when the second round appears:** "Java and Rust both look tiny next to Python, so here they get
-100 times more orders. Rust wins this one, but that depends on the calculation. In another one we
-tried, they were about equal."
+100 times more orders. Rust is still ahead, but Java is close, and in another calculation it
+could be just as fast."
 
 ## 7. Memory (1 to 2 minutes)
 
@@ -2941,6 +2949,7 @@ to rewrite your app. Keep Python, and add Rust where it counts."
 | Problem | Do this |
 |---|---|
 | The page says "Waiting for dashboard.py" | Start `python dashboard.py` again |
+| The rows say "No connection" | The page can't reach minikube. Wait a moment, or run `minikube start` again |
 | All three rows say "Worker deleted" | Press **Make Python busy**. It gives every app a new worker |
 | "Something went wrong" appears | Press the button again. The details are in the terminal |
 | Python keeps its worker | The laptop is too fast for the job: raise `JOB_LENGTH` in `demo.py` by 1, then restart `dashboard.py` |
@@ -2972,9 +2981,12 @@ git status --short        # expected: no output
 
 - [ ] **Step 2: Leave the demo running**
 
-Don't delete the pods or stop minikube. Start the web page and leave it open:
+Don't delete the pods or stop minikube. `demo.py` ends by letting Rust's worker go, so give every app a
+new worker first. Then start the web page and leave it open, with all three rows green:
 
 ```bash
+kubectl --context minikube -n heartbeat-demo rollout restart deployment/python deployment/java deployment/rust
+kubectl --context minikube -n heartbeat-demo rollout status deployment --timeout=120s
 python dashboard.py    # then open http://127.0.0.1:8080
 ```
 
