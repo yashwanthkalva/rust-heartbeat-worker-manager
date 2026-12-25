@@ -1,0 +1,6 @@
+.git
+.venv
+target
+build
+docs
+ui
