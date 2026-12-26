@@ -193,9 +193,9 @@ This is the extra memory for the heartbeats of 50 apps:
 ```text
 Survives a busy Python?
   no   Python thread               82 MB  ██
-  yes  separate Python program    510 MB  ██████████
-  yes  Java program             1,879 MB  ██████████████████████████████████████
-  yes  Rust module                 24 MB  ▌
+  yes  separate Python program    511 MB  ██████████
+  yes  Java program             1,883 MB  ██████████████████████████████████████
+  yes  Rust module                 33 MB  ▌
 ```
 
 `demo.py` measures speed first, because the other two tests delete workers.
@@ -212,7 +212,8 @@ running in a Python thread can't run either. The worker is healthy, but it gets 
 | rust | kept | 13 s | 1.9 MB |
 
 Rust keeps the worker like a separate Java process does, but inside the app and with about 2 MB
-instead of 58 MB.
+instead of 58 MB. Rust's figure leaves out the module's own code, about 1 MB, which the app had already
+loaded for its calculation.
 
 The Rust heartbeat also has a limit, `max_stuck`, set to 30 s here. It regularly asks Python for a
 turn. In a second test Python was stuck past the limit, so Rust stopped renewing and the worker
@@ -253,16 +254,16 @@ processes. The table shows what the heartbeats add. Memory that processes share 
 | Heartbeat | Total | Per app |
 |---|---|---|
 | Python thread | 82 MB | 1.6 MB |
-| separate Python program | 510 MB | 10.2 MB |
-| Java program | 1,879 MB | 37.6 MB |
-| Rust module | 24 MB | 0.5 MB |
+| separate Python program | 511 MB | 10.2 MB |
+| Java program | 1,883 MB | 37.7 MB |
+| Rust module | 33 MB | 0.7 MB |
 
 A Python thread is cheap too, but it is the one that goes silent. Of the three that keep working,
 Rust needs far less memory. For a single app, a separate Python program is often good enough:
 **Rust pays off when you run many apps, or when memory is tight.**
 
 The numbers per app differ from Result 1. Java and Rust are lower here, because Result 1 counts shared
-memory in full. The Python thread is higher here, because the app in Result 1 had already loaded
+memory in full. The Python thread is higher here, because the app in Result 1 had already used
 Python's web library to borrow its worker.
 
 ## Result 4: the Worker Manager in Rust

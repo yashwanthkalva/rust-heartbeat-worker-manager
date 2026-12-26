@@ -2,7 +2,6 @@
 import subprocess
 
 from heartbeats.python_heartbeat import PythonHeartbeat
-from rust_heartbeat import Heartbeat as RustHeartbeat
 
 # Small-footprint JVM settings, so the memory comparison is fair to Java.
 JAVA = ["java", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Xmx16m",
@@ -23,5 +22,8 @@ class JavaProcess:
 def start(name, url, ticket, ttl, max_stuck=None):
     """Only the Rust heartbeat supports `max_stuck`."""
     if name == "rust":
-        return RustHeartbeat(url, ticket, ttl, max_stuck)
+        # Imported here, so that scale.py counts the memory of loading the Rust module.
+        from rust_heartbeat import Heartbeat
+
+        return Heartbeat(url, ticket, ttl, max_stuck)
     return {"python": PythonHeartbeat, "java": JavaProcess}[name](url, ticket, ttl)

@@ -57,10 +57,10 @@ The demo runs the same Python app three times (with a Python, a Java and a Rust 
 │ [ Make Python busy ]  [ Freeze Python for too long ]                 │
 ├───────────────────────────────────┬──────────────────────────────────┤
 │ Speed                    (goal 4) │ Memory: 50 apps         (goal 5) │
-│ Python │██████████████  0.365 s   │ Python thread   │▌        81 MB  │
-│ Java   │▍               0.008 s   │ Separate Python │██▌     510 MB  │
-│ Rust   │▏               0.003 s   │ Java program    │█████ 1,874 MB  │
-│ 100 times more orders:            │ Rust module     │▏        23 MB  │
+│ Python │██████████████  0.365 s   │ Python thread   │▌        82 MB  │
+│ Java   │▍               0.008 s   │ Separate Python │██▌     511 MB  │
+│ Rust   │▏               0.003 s   │ Java program    │█████ 1,883 MB  │
+│ 100 times more orders:            │ Rust module     │▏        33 MB  │
 │ Java   │██████████████  0.37 s    │                                  │
 │ Rust   │█████████▋      0.26 s    │                                  │
 │ [ Run the calculation ]           │ [ Measure 50 apps ]              │
@@ -93,7 +93,7 @@ about building the module, and `example.py` shows it.
 |---|---|---|---|
 | Runs without Python's lock | Heartbeat keeps going while Python is stuck | **Yes** | Tie: Java keeps going too |
 | Plugs into Python | `import rust_heartbeat` | Not applicable | **Yes:** no second program or JVM |
-| Low memory | Heartbeats for 50 apps: 24 MB | **Yes:** 82 MB, or 511 MB as separate programs | **Yes:** 1,894 MB |
+| Low memory | Heartbeats for 50 apps: 33 MB | **Yes:** 82 MB, or 511 MB as separate programs | **Yes:** 1,883 MB |
 | Speed | Nearest driver: 0.003 s | **Yes:** about 140 times | **Here, yes:** about 1.4 times in a longer run, but it varies |
 | Ships as one small program | Worker Manager, about 15 MB | **Yes:** no Python to install | **Usually:** Java normally needs a JVM |
 | Handles many things at once | The manager serves requests while running the timers | Yes, but not measured | Tie: Java does this well |
@@ -253,8 +253,8 @@ This is the extra memory for the heartbeats of 50 apps:
 Survives a busy Python?
   no   Python thread               82 MB  ██
   yes  separate Python program    511 MB  ██████████
-  yes  Java program             1,894 MB  ██████████████████████████████████████
-  yes  Rust module                 24 MB  ▌
+  yes  Java program             1,883 MB  ██████████████████████████████████████
+  yes  Rust module                 33 MB  ▌
 ```
 
 ## Global Constraints
@@ -1215,7 +1215,6 @@ Expected: import errors, because `heartbeats.start` and `dispatch.dispatch` don'
 import subprocess
 
 from heartbeats.python_heartbeat import PythonHeartbeat
-from rust_heartbeat import Heartbeat as RustHeartbeat
 
 # Small-footprint JVM settings, so the memory comparison is fair to Java.
 JAVA = ["java", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Xmx16m",
@@ -1236,7 +1235,10 @@ class JavaProcess:
 def start(name, url, ticket, ttl, max_stuck=None):
     """Only the Rust heartbeat supports `max_stuck`."""
     if name == "rust":
-        return RustHeartbeat(url, ticket, ttl, max_stuck)
+        # Imported here, so that scale.py counts the memory of loading the Rust module.
+        from rust_heartbeat import Heartbeat
+
+        return Heartbeat(url, ticket, ttl, max_stuck)
     return {"python": PythonHeartbeat, "java": JavaProcess}[name](url, ticket, ttl)
 ````
 
@@ -2027,8 +2029,8 @@ Expected: a table like this one. Among the heartbeats that survive a busy Python
 |---|---|---|
 | Python thread | 82 MB | 1.6 MB |
 | separate Python program | 511 MB | 10.2 MB |
-| Java program | 1,894 MB | 37.9 MB |
-| Rust module | 24 MB | 0.5 MB |
+| Java program | 1,883 MB | 37.7 MB |
+| Rust module | 33 MB | 0.7 MB |
 
 - [ ] **Step 9: Commit**
 
@@ -2618,7 +2620,7 @@ Each app finds the nearest driver for 2,000 orders in its own language:
 
 ```text
                   ┌──────────────────────────┐
-              ┌─► │ FastAPI ──► Python       │  0.365 s
+              ┌─► │ FastAPI ──► Python       │  0.366 s
               │   ├──────────────────────────┤
 Web page  ────┼─► │ FastAPI ──► Java         │  0.008 s
 or demo.py    │   ├──────────────────────────┤
@@ -2629,8 +2631,8 @@ or demo.py    │   ├───────────────────
 Java and Rust are both tiny next to Python, so round 2 gives those two 100 times more orders:
 
 ```text
-Java  │████████████████████  0.37 s
-Rust  │█████████████▊        0.26 s
+Java  │████████████████████  0.38 s
+Rust  │██████████████        0.27 s
 ```
 
 ## Goal 5: when does Rust pay off?
@@ -2642,8 +2644,8 @@ This is the extra memory for the heartbeats of 50 apps:
 Survives a busy Python?
   no   Python thread               82 MB  ██
   yes  separate Python program    511 MB  ██████████
-  yes  Java program             1,894 MB  ██████████████████████████████████████
-  yes  Rust module                 24 MB  ▌
+  yes  Java program             1,883 MB  ██████████████████████████████████████
+  yes  Rust module                 33 MB  ▌
 ```
 
 `demo.py` measures speed first, because the other two tests delete workers.
@@ -2655,16 +2657,17 @@ running in a Python thread can't run either. The worker is healthy, but it gets 
 
 | Heartbeat | Worker | Python was blocked for | Extra memory |
 |---|---|---|---|
-| python | LOST | 14 s | 0.1 MB |
-| java | kept | 14 s | 57.6 MB |
-| rust | kept | 14 s | 1.9 MB |
+| python | LOST | 13 s | 0.1 MB |
+| java | kept | 13 s | 57.8 MB |
+| rust | kept | 13 s | 1.9 MB |
 
 Rust keeps the worker like a separate Java process does, but inside the app and with about 2 MB
-instead of 58 MB.
+instead of 58 MB. Rust's figure leaves out the module's own code, about 1 MB, which the app had already
+loaded for its calculation.
 
 The Rust heartbeat also has a limit, `max_stuck`, set to 30 s here. It regularly asks Python for a
 turn. In a second test Python was stuck past the limit, so Rust stopped renewing and the worker
-was deleted after 39 s. An idle app still gives Rust its turn, so it isn't affected.
+was deleted after 37 s. An idle app still gives Rust its turn, so it isn't affected.
 
 These are from one run on an Apple Silicon Mac, with a 10 s lease and small-footprint JVM settings
 for the Java heartbeat.
@@ -2676,7 +2679,7 @@ order is checked against every driver, so that is 10 million distance checks.
 
 | Language | Time | Total distance |
 |---|---|---|
-| python | 0.365 s | 153,624 blocks |
+| python | 0.366 s | 153,624 blocks |
 | java | 0.008 s | 153,624 blocks |
 | rust | 0.003 s | 153,624 blocks |
 
@@ -2685,8 +2688,8 @@ so round 2 has 200,000 orders, without Python:
 
 | Language | Time | Total distance |
 |---|---|---|
-| java | 0.373 s | 15,340,440 blocks |
-| rust | 0.258 s | 15,340,440 blocks |
+| java | 0.378 s | 15,340,440 blocks |
+| rust | 0.266 s | 15,340,440 blocks |
 
 Here Rust is about 1.4 times faster than Java. Java's times leave out starting the JVM.
 
@@ -2702,15 +2705,15 @@ processes. The table shows what the heartbeats add. Memory that processes share 
 |---|---|---|
 | Python thread | 82 MB | 1.6 MB |
 | separate Python program | 511 MB | 10.2 MB |
-| Java program | 1,894 MB | 37.9 MB |
-| Rust module | 24 MB | 0.5 MB |
+| Java program | 1,883 MB | 37.7 MB |
+| Rust module | 33 MB | 0.7 MB |
 
 A Python thread is cheap too, but it is the one that goes silent. Of the three that keep working,
 Rust needs far less memory. For a single app, a separate Python program is often good enough:
 **Rust pays off when you run many apps, or when memory is tight.**
 
 The numbers per app differ from Result 1. Java and Rust are lower here, because Result 1 counts shared
-memory in full. The Python thread is higher here, because the app in Result 1 had already loaded
+memory in full. The Python thread is higher here, because the app in Result 1 had already used
 Python's web library to borrow its worker.
 
 ## Result 4: the Worker Manager in Rust
